@@ -1,15 +1,15 @@
 name: 網頁部署（GitHub Pages）
 
-# 將網頁版建置成靜態網站並發布到 GitHub Pages：
+# 將線上影片編輯器（apps/editor）建置成靜態網站並發布到 GitHub Pages：
 #   https://<帳號>.github.io/<儲存庫名稱>/
-# 推送到 main 且網頁版有變更時自動執行，也可在 Actions 分頁手動執行。
+# 推送到 main 且 apps/editor 有變更時自動執行，也可在 Actions 分頁手動執行。
 # 首次使用前，需在儲存庫 Settings → Pages 將 Source 設為「GitHub Actions」。
 
 on:
   push:
     branches: [main]
     paths:
-      - "apps/web/**"
+      - "apps/editor/**"
       - ".github/workflows/pages.yml"
   workflow_dispatch:
 
@@ -39,20 +39,24 @@ jobs:
           bun-version: ${{ steps.pins.outputs.bun }}
 
       - name: 安裝相依套件
-        working-directory: apps/web
+        working-directory: apps/editor
         run: bun install --frozen-lockfile
 
-      - name: 建置靜態網站
-        working-directory: apps/web
-        env:
-          PAGES_BASE: /${{ github.event.repository.name }}/
-        run: bun run build:pages
+      # 取得網站的路徑前綴（例如 /hanOpenCut）與完整網址，改名或自訂網域時也會跟著變。
+      - id: pages
+        uses: actions/configure-pages@v5
 
-      - uses: actions/configure-pages@v5
+      - name: 建置靜態網站
+        working-directory: apps/editor
+        env:
+          NEXT_PUBLIC_BASE_PATH: ${{ steps.pages.outputs.base_path }}
+          NEXT_PUBLIC_SITE_URL: ${{ steps.pages.outputs.base_url }}
+          NEXT_TELEMETRY_DISABLED: 1
+        run: bun run build
 
       - uses: actions/upload-pages-artifact@v3
         with:
-          path: apps/web/dist/client
+          path: apps/editor/out
 
   deploy:
     name: 發布

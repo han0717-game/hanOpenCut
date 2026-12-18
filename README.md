@@ -56,18 +56,25 @@ proto use    # 安裝 .prototools 中鎖定版本的工具
 ```
 
 ```sh
+moon run editor:dev    # localhost:3000（線上影片編輯器）
 moon run web:dev       # localhost:5173
 moon run api:dev       # localhost:8787
 moon run desktop:dev   # 請參閱 apps/desktop/README.md
 ```
 
-### 部署網頁版
+### 線上影片編輯器（apps/editor）
 
-推送到 `main` 且網頁版有變更時，「網頁部署（GitHub Pages）」workflow 會自動建置並發布到 <https://han0717-game.github.io/hanOpenCut/>。在本機產生相同的靜態網站：
+`apps/editor` 是從 [opencut-classic](https://github.com/opencut-app/opencut-classic) 移植的完整影片編輯器，已翻成繁體中文，並改成不需要伺服器的靜態網站。專案與媒體都存放在瀏覽器裡，不必登入，打開網頁就能剪輯。建議使用 Chrome。
+
+推送到 `main` 且 `apps/editor` 有變更時，「網頁部署（GitHub Pages）」workflow 會自動建置並發布到 <https://han0717-game.github.io/hanOpenCut/>。在本機產生相同的靜態網站：
 
 ```sh
-cd apps/web && bun run build:pages   # 輸出到 apps/web/dist/client
+cd apps/editor
+bun install
+NEXT_PUBLIC_BASE_PATH=/hanOpenCut bun run build   # 輸出到 apps/editor/out
 ```
+
+與經典版相比，移除了需要後端的功能：帳號登入、資料庫、部落格、音效搜尋與意見回饋。
 
 ## 參與貢獻
 
