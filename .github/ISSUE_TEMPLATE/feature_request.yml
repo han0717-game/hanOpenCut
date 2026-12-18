@@ -1,0 +1,42 @@
+name: 功能建議
+description: 為 OpenCut 提出想法
+title: "[FEATURE] "
+labels: enhancement
+body:
+  - type: markdown
+    attributes:
+      value: 請先確認沒有人提出過相同的 issue。
+  - type: textarea
+    id: problem
+    attributes:
+      label: 問題
+      placeholder: 你的功能建議是否與某個問題有關？請描述。
+      description: 清楚、簡要地描述問題是什麼。例如：每次 [...] 的時候我都很困擾
+    validations:
+      required: true
+  - type: textarea
+    id: solution
+    attributes:
+      label: 解決方案
+      placeholder: 描述你希望的解決方式。
+      description: 清楚、簡要地描述你希望發生什麼。
+    validations:
+      required: true
+  - type: textarea
+    id: alternative
+    attributes:
+      label: 替代方案
+      placeholder: 描述你考慮過的替代方案。
+      description: 清楚、簡要地描述你考慮過的任何替代解決方案或功能。
+    validations:
+      required: true
+  - type: textarea
+    id: additional-context
+    attributes:
+      label: 其他補充？
+      description: |
+        連結？參考資料？任何能讓我們更了解你遇到之問題的資訊都歡迎提供！
+
+        提示：點擊此區域使其醒目顯示，再將檔案拖曳進來，即可附加圖片或記錄檔。
+    validations:
+      required: false

@@ -1,0 +1,70 @@
+name: 錯誤回報
+description: 建立回報，協助我們改進
+title: "[BUG] "
+labels: bug
+body:
+  - type: input
+    id: Platform
+    attributes:
+      label: 平台
+      description: 請輸入你遇到錯誤時使用的平台。
+      placeholder: 例如 Windows 11、Ubuntu 14.04
+    validations:
+      required: true
+  - type: input
+    id: Browser
+    attributes:
+      label: 瀏覽器
+      description: 請輸入你遇到錯誤時使用的瀏覽器。
+      placeholder: 例如 Chrome 137、Firefox 137、Safari 17
+    validations:
+      required: true
+  - type: textarea
+    id: current-behavior
+    attributes:
+      label: 目前的行為
+      description: 簡要描述你遇到的狀況。
+    validations:
+      required: true
+  - type: textarea
+    id: expected-behavior
+    attributes:
+      label: 預期的行為
+      description: 簡要描述你預期會發生什麼。
+    validations:
+      required: false
+  - type: dropdown
+    id: recurrence-probability
+    attributes:
+      label: 發生頻率
+      description: 這個錯誤多常發生？
+      options:
+        - 每次都會
+        - 經常
+        - 有時
+        - 很少
+      default: 0
+    validations:
+      required: true
+  - type: textarea
+    id: steps-to-reproduce
+    attributes:
+      label: 重現步驟
+      description: 重現此行為的步驟。
+      placeholder: |
+        1. 前往「...」
+        2. 點擊「....」
+        3. 向下捲動到「....」
+        4. 看到錯誤
+    validations:
+      required: true
+  - type: textarea
+    id: additional-context
+    attributes:
+      label: 其他補充？
+      description: |
+        連結？參考資料？任何能讓我們更了解你遇到之問題的資訊都歡迎提供！
+
+        提示：點擊此區域使其醒目顯示，再將檔案拖曳進來，即可附加圖片或記錄檔。
+    validations:
+      required: false

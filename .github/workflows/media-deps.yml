@@ -1,0 +1,115 @@
+name: 媒體相依套件
+
+# 依據 crates/media/setup/ffmpeg.json 中鎖定的原始碼，為每個平台建置
+# `media` 解碼所用的 FFmpeg，並將建置結果發布為 release。之後執行
+# `bun run crates/media/setup/pin.ts <tag>`，讓 ffmpeg.json 指向這些建置。
+# 鎖定的版本變更時，請手動執行此 workflow。
+
+on:
+  workflow_dispatch:
+    inputs:
+      build:
+        description: "此 FFmpeg 版本的建置編號（遞增此值即可重新建置相同版本）"
+        required: true
+        default: "1"
+
+permissions:
+  contents: write
+
+env:
+  LLVM_MINGW: llvm-mingw-20260922-ucrt-ubuntu-22.04-x86_64
+  LLVM_MINGW_URL: https://github.com/mstorsjo/llvm-mingw/releases/download/20260922/llvm-mingw-20260922-ucrt-ubuntu-22.04-x86_64.tar.xz
+  LLVM_MINGW_SHA256: bb7bb7654b33d5aa8712acb837c963b2e0c56352560c76105270a3268c665c21
+
+jobs:
+  build:
+    name: ${{ matrix.platform }}
+    runs-on: ${{ matrix.runner }}
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          # Linux 在支援的最舊版 Ubuntu 上建置，讓函式庫能在
+          # glibc 2.35 或更新版本的發行版上執行。
+          - { platform: linux-x86_64, runner: ubuntu-22.04 }
+          - { platform: linux-aarch64, runner: ubuntu-22.04-arm }
+          # Windows 版在 Linux 上以 llvm-mingw 交叉編譯。
+          - { platform: windows-x86_64, runner: ubuntu-22.04 }
+          - { platform: windows-aarch64, runner: ubuntu-22.04 }
+          # 兩種 Mac 架構都在 Apple 晶片上建置。
+          - { platform: macos-aarch64, runner: macos-15 }
+          - { platform: macos-x86_64, runner: macos-15 }
+
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: 讀取鎖定的版本
+        id: pins
+        shell: bash
+        run: |
+          echo "ffmpeg=$(jq -r .version crates/media/setup/ffmpeg.json)" >> "$GITHUB_OUTPUT"
+          echo "bun=$(sed -n 's/^bun *= *"\(.*\)"/\1/p' .prototools)" >> "$GITHUB_OUTPUT"
+
+      - uses: oven-sh/setup-bun@v2
+        with:
+          bun-version: ${{ steps.pins.outputs.bun }}
+
+      - name: 安裝 nasm（Linux）
+        if: runner.os == 'Linux' && endsWith(matrix.platform, 'x86_64')
+        run: sudo apt-get update && sudo apt-get install -y nasm
+
+      - name: 安裝 nasm（macOS）
+        if: matrix.platform == 'macos-x86_64'
+        run: brew install nasm
+
+      - name: 安裝 llvm-mingw
+        if: startsWith(matrix.platform, 'windows-')
+        shell: bash
+        run: |
+          curl -fsSL -o "$RUNNER_TEMP/llvm-mingw.tar.xz" "$LLVM_MINGW_URL"
+          echo "$LLVM_MINGW_SHA256  $RUNNER_TEMP/llvm-mingw.tar.xz" | sha256sum -c -
+          tar -xf "$RUNNER_TEMP/llvm-mingw.tar.xz" -C "$RUNNER_TEMP"
+          echo "$RUNNER_TEMP/$LLVM_MINGW/bin" >> "$GITHUB_PATH"
+
+      - name: 建置
+        run: bun run crates/media/setup/setup.ts --from-source --target ${{ matrix.platform }}
+
+      - name: 打包
+        shell: bash
+        run: |
+          name="ffmpeg-${{ steps.pins.outputs.ffmpeg }}-${{ matrix.platform }}"
+          tar --exclude=.complete -czf "$name.tar.gz" -C .cache/media "$name"
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: ffmpeg-${{ matrix.platform }}
+          path: ffmpeg-*.tar.gz
+          if-no-files-found: error
+
+  release:
+    needs: build
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/download-artifact@v4
+        with:
+          path: dist
+          merge-multiple: true
+
+      - name: 發布
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          version="$(jq -r .version crates/media/setup/ffmpeg.json)"
+          tag="ffmpeg-$version-${{ inputs.build }}"
+          source="$(jq -r .source.url crates/media/setup/ffmpeg.json)"
+          cd dist
+          sha256sum ffmpeg-*.tar.gz > checksums.sha256
+          # 設為預先發行版本，讓它永遠不會顯示為 app 的最新版本。
+          gh release create "$tag" ffmpeg-*.tar.gz checksums.sha256 \
+            --repo "$GITHUB_REPOSITORY" \
+            --target "$GITHUB_SHA" \
+            --prerelease \
+            --title "FFmpeg $version（建置 ${{ inputs.build }}）" \
+            --notes "供 OpenCut media crate 使用的 FFmpeg $version 共用 LGPL 建置，由「媒體相依套件」workflow 從 $source 建置。每個封存檔都包含確切的 configure 參數（BUILD.md）與 FFmpeg 的授權條款。使用 \`bun run crates/media/setup/pin.ts $tag\` 鎖定這些建置。"

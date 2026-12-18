@@ -1,0 +1,128 @@
+name: 桌面版打包
+
+# 在 macOS 與 Windows 主機上建置桌面版：
+#   - macOS：通用版（Apple 晶片 + Intel）OpenCut.app，打包成 .dmg 與 .zip
+#   - Windows：x64 版 OpenCut.exe，打包成 .zip
+# 手動執行（Actions 分頁 → 桌面版打包 → Run workflow）只會產生可下載的建置成品；
+# 推送 v 開頭的標籤（例如 v0.1.0）時，還會建立 GitHub Release 並附上安裝檔。
+
+on:
+  workflow_dispatch:
+  push:
+    tags: ["v*"]
+
+concurrency:
+  group: desktop-release-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: write
+
+jobs:
+  macos:
+    name: macOS (.app)
+    runs-on: macos-15
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: 讀取鎖定的 Rust 版本
+        id: pins
+        run: echo "rust=$(sed -n 's/^rust *= *"\(.*\)"/\1/p' .prototools)" >> "$GITHUB_OUTPUT"
+
+      - uses: dtolnay/rust-toolchain@master
+        with:
+          toolchain: ${{ steps.pins.outputs.rust }}
+          targets: aarch64-apple-darwin,x86_64-apple-darwin
+
+      - uses: Swatinem/rust-cache@v2
+
+      # Xcode 26 起，Metal 著色器編譯器需另外下載；GPUI 建置時需要它。
+      - name: 確認 Metal 工具鏈
+        run: |
+          if ! xcrun metal --version >/dev/null 2>&1; then
+            xcodebuild -downloadComponent MetalToolchain
+          fi
+          xcrun metal --version
+
+      - name: 建置並打包 OpenCut.app
+        run: bash apps/desktop/packaging/macos/bundle.sh --universal
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: OpenCut-macos
+          path: |
+            target/bundle/*.dmg
+            target/bundle/*.zip
+          if-no-files-found: error
+
+  windows:
+    name: Windows (.exe)
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: 讀取鎖定的版本
+        id: pins
+        shell: bash
+        run: |
+          echo "rust=$(sed -n 's/^rust *= *"\(.*\)"/\1/p' .prototools)" >> "$GITHUB_OUTPUT"
+          echo "version=$(sed -n 's/^version *= *"\(.*\)"/\1/p' Cargo.toml | head -n 1)" >> "$GITHUB_OUTPUT"
+
+      - uses: dtolnay/rust-toolchain@master
+        with:
+          toolchain: ${{ steps.pins.outputs.rust }}
+
+      - uses: Swatinem/rust-cache@v2
+
+      # GPUI 建置時用 Windows SDK 的 fxc.exe 編譯著色器；明確指定路徑，避免 SDK 版本不同時找不到。
+      - name: 尋找 fxc.exe
+        shell: pwsh
+        run: |
+          $fxc = Get-ChildItem "${env:ProgramFiles(x86)}\Windows Kits\10\bin" -Recurse -Filter fxc.exe |
+            Where-Object { $_.FullName -match '\\x64\\' } |
+            Sort-Object FullName -Descending |
+            Select-Object -First 1
+          if (-not $fxc) { throw "找不到 fxc.exe" }
+          "GPUI_FXC_PATH=$($fxc.FullName)" | Out-File -FilePath $env:GITHUB_ENV -Append -Encoding utf8
+          Write-Host "fxc.exe: $($fxc.FullName)"
+
+      - name: 建置 OpenCut.exe
+        run: cargo build --release -p opencut-desktop
+
+      - name: 打包
+        shell: pwsh
+        run: |
+          $name = "OpenCut-${{ steps.pins.outputs.version }}-windows-x64"
+          New-Item -ItemType Directory -Force "dist/OpenCut" | Out-Null
+          Copy-Item target/release/opencut-desktop.exe dist/OpenCut/OpenCut.exe
+          Copy-Item LICENSE dist/OpenCut/LICENSE.txt
+          Compress-Archive -Path dist/OpenCut -DestinationPath "dist/$name.zip"
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: OpenCut-windows
+          path: dist/*.zip
+          if-no-files-found: error
+
+  release:
+    name: 建立 Release
+    if: startsWith(github.ref, 'refs/tags/v')
+    needs: [macos, windows]
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          path: dist
+          merge-multiple: true
+
+      - name: 發布
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          cd dist
+          sha256sum * > checksums.sha256
+          gh release create "$GITHUB_REF_NAME" * \
+            --repo "$GITHUB_REPOSITORY" \
+            --target "$GITHUB_SHA" \
+            --title "OpenCut $GITHUB_REF_NAME" \
+            --generate-notes
