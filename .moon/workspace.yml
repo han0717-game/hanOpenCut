@@ -6,3 +6,7 @@ projects:
     - 'crates/*'
   sources:
     root: '.'
+
+# 比對變更時使用的主分支（moon 預設為 master，本儲存庫為 main）。
+vcs:
+  defaultBranch: 'main'
