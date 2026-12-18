@@ -22,3 +22,5 @@ tasks:
     command: 'bun run deploy'
     deps:
       - '~:build'
+    options:
+      runInCI: false  # 部署只在手動執行時進行，CI 不會自動部署
