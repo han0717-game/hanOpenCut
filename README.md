@@ -61,6 +61,14 @@ moon run api:dev       # localhost:8787
 moon run desktop:dev   # 請參閱 apps/desktop/README.md
 ```
 
+### 部署網頁版
+
+推送到 `main` 且網頁版有變更時，「網頁部署（GitHub Pages）」workflow 會自動建置並發布到 <https://han0717-game.github.io/hanOpenCut/>。在本機產生相同的靜態網站：
+
+```sh
+cd apps/web && bun run build:pages   # 輸出到 apps/web/dist/client
+```
+
 ## 參與貢獻
 
 架構仍在設計中，目前暫不接受外部貢獻。如果想追蹤進度、發問或單純來聊聊，歡迎[加入 Discord](https://discord.gg/zmR9N35cjK) 或[建立 issue](https://github.com/opencut-app/opencut/issues)。

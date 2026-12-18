@@ -8,6 +8,7 @@
   "scripts": {
     "dev": "vite dev --port 5173",
     "build": "vite build",
+    "build:pages": "OPENCUT_TARGET=pages vite build",
     "preview": "vite preview",
     "test": "vitest run",
     "deploy": "bun run build && wrangler deploy"

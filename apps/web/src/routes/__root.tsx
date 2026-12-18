@@ -5,6 +5,9 @@ import { TooltipProvider } from '../components/ui/tooltip'
 
 import appCss from '../styles.css?url'
 
+// public/ 內檔案的網址前綴：部署在網域根目錄時為 "/"，在 GitHub Pages 時為 "/hanOpenCut/"。
+const base = import.meta.env.BASE_URL
+
 export const Route = createRootRoute({
   head: () => ({
     meta: [
@@ -34,16 +37,16 @@ export const Route = createRootRoute({
     links: [
       {
         rel: 'icon',
-        href: '/favicon.ico',
+        href: `${base}favicon.ico`,
         type: 'image/x-icon',
       },
       {
         rel: 'manifest',
-        href: '/manifest.json',
+        href: `${base}manifest.json`,
       },
       {
         rel: 'apple-touch-icon',
-        href: '/apple-touch-icon.png',
+        href: `${base}apple-touch-icon.png`,
       },
       {
         rel: 'preconnect',

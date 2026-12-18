@@ -1,0 +1,66 @@
+name: 網頁部署（GitHub Pages）
+
+# 將網頁版建置成靜態網站並發布到 GitHub Pages：
+#   https://<帳號>.github.io/<儲存庫名稱>/
+# 推送到 main 且網頁版有變更時自動執行，也可在 Actions 分頁手動執行。
+# 首次使用前，需在儲存庫 Settings → Pages 將 Source 設為「GitHub Actions」。
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - "apps/web/**"
+      - ".github/workflows/pages.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+
+# 一次只跑一個部署；進行中的部署不取消，避免網站停在一半的狀態。
+concurrency:
+  group: pages
+  cancel-in-progress: false
+
+jobs:
+  build:
+    name: 建置
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: 讀取鎖定的 Bun 版本
+        id: pins
+        run: echo "bun=$(sed -n 's/^bun *= *"\(.*\)"/\1/p' .prototools)" >> "$GITHUB_OUTPUT"
+
+      - uses: oven-sh/setup-bun@v2
+        with:
+          bun-version: ${{ steps.pins.outputs.bun }}
+
+      - name: 安裝相依套件
+        working-directory: apps/web
+        run: bun install --frozen-lockfile
+
+      - name: 建置靜態網站
+        working-directory: apps/web
+        env:
+          PAGES_BASE: /${{ github.event.repository.name }}/
+        run: bun run build:pages
+
+      - uses: actions/configure-pages@v5
+
+      - uses: actions/upload-pages-artifact@v3
+        with:
+          path: apps/web/dist/client
+
+  deploy:
+    name: 發布
+    needs: build
+    runs-on: ubuntu-latest
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - id: deployment
+        uses: actions/deploy-pages@v4
